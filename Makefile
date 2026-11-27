@@ -1,8 +1,12 @@
-.PHONY: build install ruff-cs-check ruff-cs-fix ruff-linter-check ruff-linter-fix mypy-check test check
+.PHONY: build run install ruff-cs-check ruff-cs-fix ruff-linter-check ruff-linter-fix mypy-check test check
 
 # Сборка Docker-образа.
 build:
 	docker build -t unn-2026-sklyarov-bot-test .
+
+# Локальный запуск без Docker. Переменные окружения читаются из .env.
+run:
+	uv run --env-file .env python -m bot
 
 # Тесты (unittest): -s tests добавляет tests/ в sys.path, -m добавляет корень проекта.
 test:
