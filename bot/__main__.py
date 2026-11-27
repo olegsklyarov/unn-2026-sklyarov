@@ -14,7 +14,11 @@ logger = logging.getLogger(__name__)
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO)
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s.%(msecs)03d %(message)s",
+        datefmt="%H:%M:%S",
+    )
 
     messenger: Messenger = TelegramMessenger(
         token=os.environ["TELEGRAM_TOKEN"],
