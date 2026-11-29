@@ -3,11 +3,9 @@ import os
 import sqlite3
 from typing import Any
 
-from bot.io_log import logged_io
 from bot.storage import Storage, User
 
 
-@logged_io("storage")
 class SqliteStorage(Storage):
     def __init__(self, path: str, migrations_dir: str) -> None:
         parent = os.path.dirname(path)

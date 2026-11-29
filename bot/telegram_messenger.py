@@ -2,14 +2,12 @@ import json
 import urllib.request
 from typing import Any
 
-from bot.io_log import logged_io
 from bot.messenger import Messenger
 
 # Должен быть больше timeout, который long polling передаёт в getUpdates.
 REQUEST_TIMEOUT = 40
 
 
-@logged_io("messenger")
 class TelegramMessenger(Messenger):
     def __init__(self, token: str, base_url: str) -> None:
         self._url = f"{base_url.rstrip('/')}/bot{token}"

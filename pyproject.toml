@@ -8,6 +8,7 @@ dependencies = []
 dev = [
     "ruff",
     "mypy",
+    "viztracer>=1.1.1",
 ]
 
 [tool.ruff.lint]
