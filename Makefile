@@ -11,7 +11,7 @@ run:
 # Локальный запуск со сбором трейса VizTracer.
 # --include_files bot отфильтровывал почти все события, и result.json получался пустым.
 run-trace:
-	uv run --env-file .env viztracer --ignore_c_function --min_duration 0.5ms --module bot
+	uv run --env-file .env viztracer --ignore_c_function --module bot
 
 # Оставить в трейсе только функции из bot/.
 filter-trace:

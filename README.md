@@ -1,39 +1,40 @@
 # unn-2026-sklyarov-test
 
 Учебный бот для заказа пиццы в Telegram. Пользователь выбирает пиццу, размер и напиток кнопками.
-Состояние заказа хранится в SQLite. Написан на чистом Python без runtime-зависимостей:
-HTTP-запросы к Telegram Bot API идут через стандартный `urllib`, база — через `sqlite3`.
+Состояние заказа хранится в SQLite. Написан на Python с `asyncio`: HTTP к Telegram Bot API идёт через `aiohttp`, база — через `aiosqlite`.
 
 ## Как устроен бот
 
 ```mermaid
 flowchart LR
-    main["__main__.main"] --> TelegramMessenger
+    main["__main__.amain"] --> TelegramMessenger
     main --> SqliteStorage
     main --> Dispatcher
     main --> start_long_polling
     start_long_polling -->|"в цикле"| poll_once
     poll_once -->|"get_updates"| TelegramMessenger
-    poll_once -->|"dispatch(update)"| Dispatcher
+    poll_once -->|"gather dispatch"| Dispatcher
     Dispatcher -->|"читает state"| SqliteStorage
     Dispatcher -->|"can_handle / handle"| Handler
     Handler -->|"send_message / answer_callback_query"| TelegramMessenger
     Handler -->|"пользователь и заказ"| SqliteStorage
 ```
 
-- `bot/messenger.py` — абстрактный интерфейс `Messenger`.
-- `bot/telegram_messenger.py` — реализация `Messenger` для Telegram Bot API.
-- `bot/storage.py` — абстрактный интерфейс `Storage`.
-- `bot/sqlite_storage.py` — реализация `Storage` на SQLite. При создании применяет `migrations/*.sql`.
-- `bot/long_polling.py` — цикл long polling. Запрашивает `message` и `callback_query`.
+- `bot/messenger.py` — абстрактный интерфейс `Messenger` (async).
+- `bot/telegram_messenger.py` — реализация `Messenger` для Telegram Bot API на `aiohttp.ClientSession`.
+- `bot/storage.py` — абстрактный интерфейс `Storage` (async).
+- `bot/sqlite_storage.py` — реализация `Storage` на `aiosqlite` (WAL). При создании применяет `migrations/*.sql`.
+- `bot/long_polling.py` — цикл long polling. Запрашивает `message` и `callback_query`. Апдейты одного батча обрабатываются параллельно через `asyncio.gather`.
 - `bot/dispatcher.py` — цепочка обязанностей. Статус пользователя читается один раз перед проходом по обработчикам.
-  `HandlerStatus.STOP` обрывает проход.
+  `HandlerStatus.STOP` обрывает проход. Апдейты одного `telegram_user_id` сериализуются локом, чтобы не гонять `state`/`order`.
 - `bot/handlers/` — обработчики, порядок в `get_handlers()`:
   - `update_logger.py` — пишет весь update в `telegram_updates` и передаёт дальше;
   - `ensure_user.py` — создаёт или обновляет пользователя и передаёт дальше;
   - `pizza_type.py` — выбор пиццы, а после `finished` начало нового заказа;
   - `pizza_size.py` — выбор размера;
   - `pizza_drink.py` — выбор напитка и итог заказа.
+
+Независимые вызовы Bot API внутри шага (`deleteMessage`, `sendMessage`, `answerCallbackQuery`) идут параллельно после записи заказа в SQLite.
 
 Шаги заказа: `waiting_for_pizza_type` → `waiting_for_pizza_size` → `waiting_for_drink` → `finished`.
 Обычное сообщение повторяет клавиатуру текущего шага. Текст `/start` сбрасывает заказ и снова показывает пиццы. Следующее событие после `finished` начинает новый заказ.
@@ -52,7 +53,7 @@ flowchart LR
 Нужен [uv](https://docs.astral.sh/uv/).
 
 ```sh
-make install   # установить dev-зависимости (ruff, mypy)
+make install   # установить зависимости (aiohttp, aiosqlite, ruff, mypy)
 
 # запустить бота
 TELEGRAM_TOKEN=<токен> TELEGRAM_BASE_URL=https://api.telegram.org uv run python -m bot
