@@ -2,12 +2,16 @@
 name = "unn-2026-sklyarov-bot"
 version = "0.1.0"
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "aiohttp",
+    "aiosqlite",
+]
 
 [dependency-groups]
 dev = [
     "ruff",
     "mypy",
+    "viztracer>=1.1.1",
 ]
 
 [tool.ruff.lint]
