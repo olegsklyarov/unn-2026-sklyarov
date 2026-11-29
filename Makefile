@@ -20,7 +20,7 @@ filter-trace:
 # Открыть отфильтрованный трейс VizTracer только с кодом проекта.
 view-trace:
 	$(MAKE) filter-trace
-	uv run vizviewer result.project.json
+	uv run vizviewer result.json
 
 # Тесты (unittest): -s tests добавляет tests/ в sys.path, -m добавляет корень проекта.
 test:

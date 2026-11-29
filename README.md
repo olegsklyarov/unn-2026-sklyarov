@@ -11,9 +11,12 @@ flowchart LR
     main --> SqliteStorage
     main --> Dispatcher
     main --> start_long_polling
-    start_long_polling -->|"в цикле"| poll_once
-    poll_once -->|"get_updates"| TelegramMessenger
-    poll_once -->|"gather dispatch"| Dispatcher
+    start_long_polling --> produce_updates
+    start_long_polling --> consume_updates
+    produce_updates -->|"get_updates"| TelegramMessenger
+    produce_updates -->|"put"| Queue
+    consume_updates -->|"get"| Queue
+    consume_updates -->|"dispatch"| Dispatcher
     Dispatcher -->|"читает state"| SqliteStorage
     Dispatcher -->|"can_handle / handle"| Handler
     Handler -->|"send_message / answer_callback_query"| TelegramMessenger
@@ -24,7 +27,7 @@ flowchart LR
 - `bot/telegram_messenger.py` — реализация `Messenger` для Telegram Bot API на `aiohttp.ClientSession`.
 - `bot/storage.py` — абстрактный интерфейс `Storage` (async).
 - `bot/sqlite_storage.py` — реализация `Storage` на `aiosqlite` (WAL). При создании применяет `migrations/*.sql`.
-- `bot/long_polling.py` — цикл long polling. Запрашивает `message` и `callback_query`. Апдейты одного батча обрабатываются параллельно через `asyncio.gather`.
+- `bot/long_polling.py` — producer–consumer: `produce_updates` только вызывает `getUpdates` и кладёт апдейты в `asyncio.Queue`; `consume_updates` диспатчит из очереди. Следующий long poll не ждёт HTTP к пользователю. `offset` — ACK для Telegram после успешного `put` (at-most-once с момента постановки в очередь). Запрашивает `message` и `callback_query`.
 - `bot/dispatcher.py` — цепочка обязанностей. Статус пользователя читается один раз перед проходом по обработчикам.
   `HandlerStatus.STOP` обрывает проход. Апдейты одного `telegram_user_id` сериализуются локом, чтобы не гонять `state`/`order`.
 - `bot/handlers/` — обработчики, порядок в `get_handlers()`:
