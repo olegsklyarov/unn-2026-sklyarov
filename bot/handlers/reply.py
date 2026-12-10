@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 from collections.abc import Awaitable
 from typing import Any
 
@@ -26,14 +27,16 @@ async def drop_keyboard(update: dict[str, Any], messenger: Messenger) -> None:
     target_chat = chat_id(update)
     if message_id is None or target_chat is None:
         return
-    await messenger.delete_message(chat_id=target_chat, message_id=message_id)
+    with contextlib.suppress(Exception):
+        await messenger.delete_message(chat_id=target_chat, message_id=message_id)
 
 
 async def acknowledge(update: dict[str, Any], messenger: Messenger) -> None:
     query_id = callback_query_id(update)
     if query_id is None:
         return
-    await messenger.answer_callback_query(callback_query_id=query_id)
+    with contextlib.suppress(Exception):
+        await messenger.answer_callback_query(callback_query_id=query_id)
 
 
 async def notify(
