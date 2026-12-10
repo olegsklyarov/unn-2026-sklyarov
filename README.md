@@ -1,46 +1,35 @@
 # unn-2026-sklyarov-test
 
 Учебный бот для заказа пиццы в Telegram. Пользователь выбирает пиццу, размер и напиток кнопками.
-Состояние заказа хранится в SQLite. Написан на Python с `asyncio`: HTTP к Telegram Bot API идёт через `aiohttp`, база — через `aiosqlite`.
+Диалог заказа хранит FSM aiogram в памяти процесса. Профиль пользователя и журнал апдейтов лежат в SQLite (`aiosqlite`). HTTP к Bot API ведёт aiogram.
+
+Как самописные слои соотносятся с aiogram, разобрано в [docs/aiogram.md](docs/aiogram.md). Предыдущий шаг, свой asyncio без aiogram, описан в [docs/async.md](docs/async.md).
 
 ## Как устроен бот
 
 ```mermaid
 flowchart LR
-    main["__main__.amain"] --> TelegramMessenger
-    main --> SqliteStorage
+    main["__main__.amain"] --> SqliteStorage
     main --> Dispatcher
-    main --> start_long_polling
-    start_long_polling --> produce_updates
-    start_long_polling --> consume_updates
-    produce_updates -->|"get_updates"| TelegramMessenger
-    produce_updates -->|"put"| Queue
-    consume_updates -->|"get"| Queue
-    consume_updates -->|"dispatch"| Dispatcher
-    Dispatcher -->|"читает state"| SqliteStorage
-    Dispatcher -->|"can_handle / handle"| Handler
-    Handler -->|"send_message / answer_callback_query"| TelegramMessenger
-    Handler -->|"пользователь и заказ"| SqliteStorage
+    main --> Bot
+    Dispatcher --> start_polling
+    start_polling --> Bot
+    start_polling --> orderRouter
+    Dispatcher --> fsm["MemoryStorage"]
+    orderRouter --> fsm
+    Dispatcher --> journal["JournalMiddleware"]
+    journal --> SqliteStorage
 ```
 
-- `bot/messenger.py` — абстрактный интерфейс `Messenger` (async).
-- `bot/telegram_messenger.py` — реализация `Messenger` для Telegram Bot API на `aiohttp.ClientSession`.
+- `bot/__main__.py` — `Bot` с `AiohttpSession` и `TelegramAPIServer.from_base(TELEGRAM_BASE_URL)`, `Dispatcher.start_polling`.
+- `Dispatcher` — корневой роутер aiogram. Хранилище FSM — `MemoryStorage`. `SimpleEventIsolation` не даёт двум апдейтам одного пользователя в одном чате идти одновременно.
+- `bot/handlers/order.py` — шаги заказа на декораторах `@router.message` и `@router.callback_query`. Клавиатуру собирает `InlineKeyboardBuilder`.
+- `bot/states.py` — состояния `Order.pizza`, `Order.size`, `Order.drink`.
+- `bot/middlewares.py` — на каждый апдейт пишет журнал и создаёт или обновляет профиль.
 - `bot/storage.py` — абстрактный интерфейс `Storage` (async).
-- `bot/sqlite_storage.py` — реализация `Storage` на `aiosqlite` (WAL). При создании применяет `migrations/*.sql`.
-- `bot/long_polling.py` — producer–consumer: `produce_updates` только вызывает `getUpdates` и кладёт апдейты в `asyncio.Queue`; `consume_updates` диспатчит из очереди. Следующий long poll не ждёт HTTP к пользователю. `offset` — ACK для Telegram после успешного `put` (at-most-once с момента постановки в очередь). Запрашивает `message` и `callback_query`.
-- `bot/dispatcher.py` — цепочка обязанностей. Статус пользователя читается один раз перед проходом по обработчикам.
-  `HandlerStatus.STOP` обрывает проход. Апдейты одного `telegram_user_id` сериализуются локом, чтобы не гонять `state`/`order`.
-- `bot/handlers/` — обработчики, порядок в `get_handlers()`:
-  - `update_logger.py` — пишет весь update в `telegram_updates` и передаёт дальше;
-  - `ensure_user.py` — создаёт или обновляет пользователя и передаёт дальше;
-  - `pizza_type.py` — выбор пиццы, а после `finished` начало нового заказа;
-  - `pizza_size.py` — выбор размера;
-  - `pizza_drink.py` — выбор напитка и итог заказа.
+- `bot/sqlite_storage.py` — `Storage` на `aiosqlite` (WAL). При создании применяет `migrations/*.sql` один раз.
 
-Независимые вызовы Bot API внутри шага (`deleteMessage`, `sendMessage`, `answerCallbackQuery`) идут параллельно после записи заказа в SQLite.
-
-Шаги заказа: `waiting_for_pizza_type` → `waiting_for_pizza_size` → `waiting_for_drink` → `finished`.
-Обычное сообщение повторяет клавиатуру текущего шага. Текст `/start` сбрасывает заказ и снова показывает пиццы. Следующее событие после `finished` начинает новый заказ.
+Шаги: выбор пиццы, размера, напитка, затем чек и сброс состояния. Обычное сообщение повторяет клавиатуру текущего шага. `/start` сбрасывает заказ и снова показывает пиццы. Следующее сообщение после чека начинает новый заказ. Незаконченный заказ не переживает перезапуск процесса.
 
 ## Переменные окружения
 
@@ -56,7 +45,7 @@ flowchart LR
 Нужен [uv](https://docs.astral.sh/uv/).
 
 ```sh
-make install   # установить зависимости (aiohttp, aiosqlite, ruff, mypy)
+make install   # установить зависимости (aiogram, aiosqlite, ruff, mypy)
 
 # запустить бота
 TELEGRAM_TOKEN=<токен> TELEGRAM_BASE_URL=https://api.telegram.org uv run python -m bot

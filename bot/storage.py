@@ -12,8 +12,6 @@ class User:
     telegram_username: str | None
     created_at: int
     updated_at: int
-    state: str
-    order: dict[str, str]
 
 
 class Storage(ABC):
@@ -34,8 +32,6 @@ class Storage(ABC):
         telegram_username: str | None,
         created_at: int,
         updated_at: int,
-        state: str,
-        order: dict[str, str],
     ) -> User:
         pass
 
@@ -46,16 +42,6 @@ class Storage(ABC):
         telegram_first_name: str,
         telegram_last_name: str | None,
         telegram_username: str | None,
-        updated_at: int,
-    ) -> None:
-        pass
-
-    @abstractmethod
-    async def save_order(
-        self,
-        telegram_user_id: int,
-        state: str,
-        order: dict[str, str],
         updated_at: int,
     ) -> None:
         pass
