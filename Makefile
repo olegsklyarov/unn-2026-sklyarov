@@ -1,8 +1,26 @@
-.PHONY: build install ruff-cs-check ruff-cs-fix ruff-linter-check ruff-linter-fix mypy-check test check
+.PHONY: build run run-trace filter-trace view-trace install ruff-cs-check ruff-cs-fix ruff-linter-check ruff-linter-fix mypy-check test check
 
 # Сборка Docker-образа.
 build:
 	docker build -t unn-2026-sklyarov-bot-test .
+
+# Локальный запуск без Docker. Переменные окружения читаются из .env.
+run:
+	uv run --env-file .env python -m bot
+
+# Локальный запуск со сбором трейса VizTracer.
+# --include_files bot отфильтровывал почти все события, и result.json получался пустым.
+run-trace:
+	uv run --env-file .env viztracer --ignore_c_function --module bot
+
+# Оставить в трейсе только функции из bot/.
+filter-trace:
+	uv run python tools/filter_trace.py
+
+# Открыть отфильтрованный трейс VizTracer только с кодом проекта.
+view-trace:
+	$(MAKE) filter-trace
+	uv run vizviewer result.json
 
 # Тесты (unittest): -s tests добавляет tests/ в sys.path, -m добавляет корень проекта.
 test:
