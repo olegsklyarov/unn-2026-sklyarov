@@ -37,7 +37,7 @@ class SqliteStorage(Storage):
         cursor = await self._connection.execute(
             """
             SELECT id, telegram_user_id, telegram_first_name, telegram_last_name,
-                   telegram_username, created_at, updated_at, state, "order"
+                   telegram_username, created_at, updated_at
             FROM users
             WHERE telegram_user_id = ?
             """,
@@ -56,15 +56,13 @@ class SqliteStorage(Storage):
         telegram_username: str | None,
         created_at: int,
         updated_at: int,
-        state: str,
-        order: dict[str, str],
     ) -> User:
         await self._connection.execute(
             """
             INSERT INTO users (
                 telegram_user_id, telegram_first_name, telegram_last_name,
-                telegram_username, created_at, updated_at, state, "order"
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                telegram_username, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?)
             """,
             (
                 telegram_user_id,
@@ -73,8 +71,6 @@ class SqliteStorage(Storage):
                 telegram_username,
                 created_at,
                 updated_at,
-                state,
-                json.dumps(order, ensure_ascii=False),
             ),
         )
         await self._connection.commit()
@@ -110,35 +106,30 @@ class SqliteStorage(Storage):
         )
         await self._connection.commit()
 
-    async def save_order(
-        self,
-        telegram_user_id: int,
-        state: str,
-        order: dict[str, str],
-        updated_at: int,
-    ) -> None:
+    async def _migrate(self, migrations_dir: str) -> None:
+        # 03-users-profile.sql удаляет колонки и повторно не выполняется.
         await self._connection.execute(
             """
-            UPDATE users
-            SET state = ?, "order" = ?, updated_at = ?
-            WHERE telegram_user_id = ?
-            """,
-            (
-                state,
-                json.dumps(order, ensure_ascii=False),
-                updated_at,
-                telegram_user_id,
-            ),
+            CREATE TABLE IF NOT EXISTS schema_migrations (
+                name TEXT PRIMARY KEY
+            )
+            """
         )
-        await self._connection.commit()
-
-    async def _migrate(self, migrations_dir: str) -> None:
+        cursor = await self._connection.execute("SELECT name FROM schema_migrations")
+        applied = {str(row[0]) for row in await cursor.fetchall()}
         names = sorted(
             name for name in os.listdir(migrations_dir) if name.endswith(".sql")
         )
         for name in names:
+            if name in applied:
+                continue
             with open(os.path.join(migrations_dir, name), encoding="utf-8") as sql_file:
                 await self._connection.executescript(sql_file.read())
+            await self._connection.execute(
+                "INSERT INTO schema_migrations (name) VALUES (?)",
+                (name,),
+            )
+            await self._connection.commit()
 
 
 def _user_from_row(row: aiosqlite.Row) -> User:
@@ -150,8 +141,6 @@ def _user_from_row(row: aiosqlite.Row) -> User:
         telegram_username=_cell_optional_str(row, "telegram_username"),
         created_at=_cell_int(row, "created_at"),
         updated_at=_cell_int(row, "updated_at"),
-        state=_cell_str(row, "state"),
-        order=_parse_order(_cell_str(row, "order")),
     )
 
 
@@ -172,14 +161,3 @@ def _cell_optional_str(row: aiosqlite.Row, name: str) -> str | None:
     if value is None:
         return None
     return str(value)
-
-
-def _parse_order(payload: str) -> dict[str, str]:
-    raw: object = json.loads(payload)
-    if not isinstance(raw, dict):
-        return {}
-    order: dict[str, str] = {}
-    for key, value in raw.items():
-        if isinstance(key, str) and isinstance(value, str):
-            order[key] = value
-    return order

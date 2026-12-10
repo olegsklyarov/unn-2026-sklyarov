@@ -1,0 +1,2 @@
+ALTER TABLE users DROP COLUMN state;
+ALTER TABLE users DROP COLUMN "order";
