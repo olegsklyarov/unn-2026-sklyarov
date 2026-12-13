@@ -1,5 +1,16 @@
 # Changes
 
+## Echo текстовых сообщений
+
+Текстовое сообщение, включая команду, возвращается тем же текстом. Роутер подключается через `include_routers(*get_routers())`.
+
+Изучен Open-Closed Principle из SOLID. Новый хендлер добавляется своим модулем и строкой в `get_routers`. Long polling в `bot/__main__.py` не переписывается.
+
+Уже есть:
+
+- [x] диспатчер / роутер / magic filters (ранее dispatcher → handlers)
+- [x] метод HTTP `sendMessage` (под капотом `message.answer`)
+
 ## Без FSM, комментарии у аргументов, Python в контейнере
 
 Аргументы FSM у `Dispatcher` убраны: бот их не использует. Пояснения к аргументам стоят рядом с вызовами. В образе `uv` остаётся только на сборке, `CMD` запускает `python` из venv. Удалён `docs/async.md`.
