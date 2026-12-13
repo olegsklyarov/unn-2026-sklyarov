@@ -6,6 +6,21 @@
 
 Пока состояния нет или бот ждёт пиццу, обычное сообщение он пропускает. Меню пиццы приходит по `/start`: `CommandStart` сбрасывает заказ с любого шага. Дальше шаг меняет только inline-кнопка. Callback с пиццей записывает `type` и спрашивает размер, размер дописывает `size` и спрашивает напиток. Напиток, включая «Без напитка», дописывает `drink`, ставит состояние `finished` и присылает итог без клавиатуры. Чужой callback повторяет меню текущего шага и заказ не меняет. После итога новое меню даёт `/start`.
 
+## Изученные темы курса
+
+- [x] HTTPS-запрос на `TELEGRAM_BASE_URL`
+- [x] метод Telegram Bot API `getUpdates`, параметры: `offset`, `timeout`, `allowed_updates`, `limit` (default)
+- [x] асинхронное получение и обработка событий через `handle_as_tasks` (не классический pub-sub / producer-consumer, но решает ту же задачу)
+- [x] диспатчер (без хендлеров)
+- [x] диспатчер / роутер / magic filters (ранее dispatcher → handlers)
+- [x] метод HTTP `sendMessage` (под капотом `message.answer`)
+- [x] FSM, состояния `waiting_for_pizza_type`, `waiting_for_pizza_size`, `waiting_for_drink`, `finished`
+- [x] хранилище `MemoryStorage`
+- [x] inline-клавиатура средствами aiogram
+- [x] методы Telegram Bot API `deleteMessage`, `answerCallbackQuery`, `sendMessage`
+- [x] параллельные запросы через `asyncio.gather`
+- [x] сериализация апдейтов одного пользователя (`SimpleEventIsolation`); остальные обрабатываются параллельно (`handle_as_tasks`)
+
 ## Переменные окружения
 
 | Переменная          | Обязательная | Описание                                                |
