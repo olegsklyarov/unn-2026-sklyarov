@@ -13,7 +13,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.telegram import TelegramAPIServer
-from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.fsm.storage.memory import MemoryStorage, SimpleEventIsolation
 from aiogram.utils.backoff import BackoffConfig
 
 from bot.handlers import get_routers
@@ -45,6 +45,10 @@ async def main() -> None:
         # Состояние FSM и словарь заказа в памяти процесса.
         # После остановки бота незавершённый заказ пропадает.
         storage=MemoryStorage(),
+        # Замок на ключ FSM (пользователь в чате). Апдейты одного
+        # пользователя идут по очереди, чужие — параллельно: polling
+        # с handle_as_tasks отдаёт каждый апдейт в свою задачу.
+        events_isolation=SimpleEventIsolation(),
     )
     # Диспетчер раздаёт апдейт роутерам. Роутер отбирает событие magic filter-ом.
     # Хендлеров на самом Dispatcher нет.

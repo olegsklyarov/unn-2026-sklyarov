@@ -4,17 +4,20 @@
 
 ## Заказ пиццы на FSM
 
-Echo заменён сценарием заказа: пицца, размер, напиток. Тексты и slug те же, что у бота в master. Шаг и поля заказа (`type`, `size`, `drink`) хранит FSM в `MemoryStorage`. Профиль пользователя и журнал апдейтов не ведутся.
+Echo заменён сценарием заказа: пицца, размер, напиток. Тексты и slug те же, что у бота в master. Шаг и поля заказа (`type`, `size`, `drink`) хранит FSM в `MemoryStorage`. `SimpleEventIsolation` ставит замок на ключ пользователя: его апдейты обрабатываются по очереди, апдейты разных пользователей — параллельно (`handle_as_tasks`). Профиль пользователя и журнал апдейтов не ведутся.
 
 Каждый обработчик — свой роутер в `bot/handlers/`: `start`, `choose_pizza`, `choose_size`, `choose_drink`. Роутер `start` подключён первым. Фильтр `CommandStart` сбрасывает заказ из любого шага, в том числе у `/start` с аргументом и `/start@бот`. Остальные сообщения бот пропускает: меню шага повторяет только чужой callback. После `finished` новое меню даёт `/start`. Клавиатура текущего шага удаляется сразу после нажатия.
 
-На callback параллельно удаляется сообщение с клавиатурой, подтверждается callback и отправляется следующий текст. Ошибки удаления и `answerCallbackQuery` глушатся. Клавиатуру собирает `InlineKeyboardBuilder`, одна кнопка в ряд. Дефолтный тег образа — `pizza-aiogram`.
+На callback `asyncio.gather` параллельно вызывает методы Telegram Bot API `deleteMessage`, `answerCallbackQuery` и `sendMessage`. Ошибки `deleteMessage` и `answerCallbackQuery` глушатся: шаг заказа от этого не встаёт. Клавиатуру собирает `InlineKeyboardBuilder`, одна кнопка в ряд. Дефолтный тег образа — `pizza-aiogram`.
 
 Уже есть:
 
 - [x] FSM, состояния `waiting_for_pizza_type`, `waiting_for_pizza_size`, `waiting_for_drink`, `finished`
 - [x] хранилище `MemoryStorage`
 - [x] inline-клавиатура средствами aiogram
+- [x] методы Telegram Bot API `deleteMessage`, `answerCallbackQuery`, `sendMessage`
+- [x] параллельные запросы через `asyncio.gather`
+- [x] сериализация апдейтов одного пользователя (`SimpleEventIsolation`); остальные обрабатываются параллельно (`handle_as_tasks`)
 
 ## Образ в Docker Hub (`87ad2d3`)
 
