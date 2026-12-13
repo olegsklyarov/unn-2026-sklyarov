@@ -1,7 +1,8 @@
-"""Бот на aiogram. Long polling и echo текстовых сообщений.
+"""Бот на aiogram. Long polling и заказ пиццы на FSM.
 
 Адрес Bot API берётся из TELEGRAM_BASE_URL. Аргументы сессии, Bot
 и start_polling записаны явно и равны дефолтам aiogram 3.34.
+Состояние диалога и поля заказа лежат в MemoryStorage.
 """
 
 import asyncio
@@ -12,6 +13,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.telegram import TelegramAPIServer
+from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.utils.backoff import BackoffConfig
 
 from bot.handlers import get_routers
@@ -39,7 +41,11 @@ async def main() -> None:
         # На polling не влияет.
         default=DefaultBotProperties(),
     )
-    dispatcher = Dispatcher()
+    dispatcher = Dispatcher(
+        # Состояние FSM и словарь заказа в памяти процесса.
+        # После остановки бота незавершённый заказ пропадает.
+        storage=MemoryStorage(),
+    )
     # Диспетчер раздаёт апдейт роутерам. Роутер отбирает событие magic filter-ом.
     # Хендлеров на самом Dispatcher нет.
     dispatcher.include_routers(*get_routers())
@@ -62,7 +68,7 @@ async def main() -> None:
             min_delay=1.0, max_delay=5.0, factor=1.3, jitter=0.1
         ),
         # Типы, на которые есть хендлеры. Встроенный обработчик update
-        # в список не входит. С echo это ["message"].
+        # в список не входит. Сценарий заказа даёт message и callback_query.
         allowed_updates=dispatcher.resolve_used_update_types(),
         # SIGINT и SIGTERM останавливают polling.
         handle_signals=True,

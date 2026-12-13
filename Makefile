@@ -1,9 +1,9 @@
 IMAGE := olegsklyarov/unn-sklyarov-bot
-TAG ?= echo-aiogram
+TAG ?= pizza-aiogram
 
 .PHONY: build build-amd64 push run install ruff-cs-check ruff-cs-fix ruff-linter-check ruff-linter-fix check
 
-# Сборка Docker-образа под текущую машину (локальный запуск и тесты). Другой тег: make build TAG=v1
+# Сборка Docker-образа под текущую машину. Другой тег: make build TAG=v1
 build:
 	docker build -t $(IMAGE):$(TAG) .
 
