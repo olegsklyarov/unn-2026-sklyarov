@@ -15,6 +15,7 @@ from aiogram.client.telegram import TelegramAPIServer
 from aiogram.utils.backoff import BackoffConfig
 
 from bot.handlers import get_routers
+from bot.log_handlers import log_handlers
 
 
 async def main() -> None:
@@ -42,6 +43,7 @@ async def main() -> None:
     # Диспетчер раздаёт апдейт роутерам. Роутер отбирает событие magic filter-ом.
     # Хендлеров на самом Dispatcher нет.
     dispatcher.include_routers(*get_routers())
+    log_handlers(dispatcher)
     await dispatcher.start_polling(
         bot,
         # Сколько секунд Telegram держит getUpdates. У start_polling
