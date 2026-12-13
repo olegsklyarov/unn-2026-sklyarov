@@ -33,10 +33,13 @@ make ruff-cs-fix ruff-linter-fix   # автоисправление стиля �
 
 `uv` ставит зависимости при сборке образа. Контейнер запускает `python` из этого окружения.
 
+Образ собирается под `linux/amd64`.
+
 ```sh
-make build
+make build          # olegsklyarov/unn-sklyarov-bot:echo-aiogram
+make push           # docker push того же образа; другой тег: make push TAG=v1
 docker run --rm \
     -e TELEGRAM_TOKEN=<токен> \
     -e TELEGRAM_BASE_URL=https://api.telegram.org \
-    unn-2026-sklyarov-bot-test
+    olegsklyarov/unn-sklyarov-bot:echo-aiogram
 ```

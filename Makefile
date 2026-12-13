@@ -1,8 +1,19 @@
-.PHONY: build run install ruff-cs-check ruff-cs-fix ruff-linter-check ruff-linter-fix check
+IMAGE := olegsklyarov/unn-sklyarov-bot
+TAG ?= echo-aiogram
 
-# Сборка Docker-образа.
+.PHONY: build build-amd64 push run install ruff-cs-check ruff-cs-fix ruff-linter-check ruff-linter-fix check
+
+# Сборка Docker-образа под текущую машину (локальный запуск и тесты). Другой тег: make build TAG=v1
 build:
-	docker build -t unn-2026-sklyarov-bot-test .
+	docker build -t $(IMAGE):$(TAG) .
+
+# Сборка Docker-образа под linux/amd64 для публикации в Docker Hub.
+build-amd64:
+	docker buildx build --platform linux/amd64 --provenance=false -t $(IMAGE):$(TAG) --load .
+
+# Сборка amd64-образа и публикация в Docker Hub.
+push: build-amd64
+	docker push $(IMAGE):$(TAG)
 
 # Локальный запуск без Docker. Переменные окружения читаются из .env.
 run:
