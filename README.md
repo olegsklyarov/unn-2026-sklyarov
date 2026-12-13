@@ -1,88 +1,63 @@
 # unn-2026-sklyarov-test
 
-Учебный бот для заказа пиццы в Telegram. Пользователь выбирает пиццу, размер и напиток кнопками.
-Состояние заказа хранится в SQLite. Написан на Python с `asyncio`: HTTP к Telegram Bot API идёт через `aiohttp`, база — через `aiosqlite`.
+Учебный бот на aiogram 3. Собирает заказ: пицца, размер, напиток. Шаг диалога и поля заказа лежат в FSM, хранилище — `MemoryStorage` в памяти процесса.
 
-## Как устроен бот
+`Bot` читает токен и ходит в Bot API по адресу `TELEGRAM_BASE_URL`. `Dispatcher` подключает роутеры из `get_routers()` и сам хендлеров не содержит. У каждого обработчика свой модуль в `bot/handlers/`. Роутер `start` стоит первым: `CommandStart` сбрасывает заказ с любого шага. `InlineKeyboardBuilder` собирает меню, одна кнопка в ряд, в `callback_data` уходит slug. `message.answer` под капотом отправляет `sendMessage`. `start_polling` крутит `getUpdates`, пока процесс не остановят. Аргументы сессии, `Bot` и `start_polling` записаны явно и равны дефолтам библиотеки. Пояснения стоят рядом с аргументами в `bot/__main__.py`.
 
-```mermaid
-flowchart LR
-    main["__main__.amain"] --> TelegramMessenger
-    main --> SqliteStorage
-    main --> Dispatcher
-    main --> start_long_polling
-    start_long_polling --> produce_updates
-    start_long_polling --> consume_updates
-    produce_updates -->|"get_updates"| TelegramMessenger
-    produce_updates -->|"put"| Queue
-    consume_updates -->|"get"| Queue
-    consume_updates -->|"dispatch"| Dispatcher
-    Dispatcher -->|"читает state"| SqliteStorage
-    Dispatcher -->|"can_handle / handle"| Handler
-    Handler -->|"send_message / answer_callback_query"| TelegramMessenger
-    Handler -->|"пользователь и заказ"| SqliteStorage
-```
+Пока состояния нет или бот ждёт пиццу, обычное сообщение он пропускает. Меню пиццы приходит по `/start`: `CommandStart` сбрасывает заказ с любого шага. Дальше шаг меняет только inline-кнопка. Callback с пиццей записывает `type` и спрашивает размер, размер дописывает `size` и спрашивает напиток. Напиток, включая «Без напитка», дописывает `drink`, ставит состояние `finished` и присылает итог без клавиатуры. Чужой callback повторяет меню текущего шага и заказ не меняет. После итога новое меню даёт `/start`.
 
-- `bot/messenger.py` — абстрактный интерфейс `Messenger` (async).
-- `bot/telegram_messenger.py` — реализация `Messenger` для Telegram Bot API на `aiohttp.ClientSession`.
-- `bot/storage.py` — абстрактный интерфейс `Storage` (async).
-- `bot/sqlite_storage.py` — реализация `Storage` на `aiosqlite` (WAL). При создании применяет `migrations/*.sql`.
-- `bot/long_polling.py` — producer–consumer: `produce_updates` только вызывает `getUpdates` и кладёт апдейты в `asyncio.Queue`; `consume_updates` диспатчит из очереди. Следующий long poll не ждёт HTTP к пользователю. `offset` — ACK для Telegram после успешного `put` (at-most-once с момента постановки в очередь). Запрашивает `message` и `callback_query`.
-- `bot/dispatcher.py` — цепочка обязанностей. Статус пользователя читается один раз перед проходом по обработчикам.
-  `HandlerStatus.STOP` обрывает проход. Апдейты одного `telegram_user_id` сериализуются локом, чтобы не гонять `state`/`order`.
-- `bot/handlers/` — обработчики, порядок в `get_handlers()`:
-  - `update_logger.py` — пишет весь update в `telegram_updates` и передаёт дальше;
-  - `ensure_user.py` — создаёт или обновляет пользователя и передаёт дальше;
-  - `pizza_type.py` — выбор пиццы, а после `finished` начало нового заказа;
-  - `pizza_size.py` — выбор размера;
-  - `pizza_drink.py` — выбор напитка и итог заказа.
+## Изученные темы курса
 
-Независимые вызовы Bot API внутри шага (`deleteMessage`, `sendMessage`, `answerCallbackQuery`) идут параллельно после записи заказа в SQLite.
-
-Шаги заказа: `waiting_for_pizza_type` → `waiting_for_pizza_size` → `waiting_for_drink` → `finished`.
-Обычное сообщение повторяет клавиатуру текущего шага. Текст `/start` сбрасывает заказ и снова показывает пиццы. Следующее событие после `finished` начинает новый заказ.
+- [x] HTTPS-запрос на `TELEGRAM_BASE_URL`
+- [x] метод Telegram Bot API `getUpdates`, параметры: `offset`, `timeout`, `allowed_updates`, `limit` (default)
+- [x] асинхронное получение и обработка событий через `handle_as_tasks` (не классический pub-sub / producer-consumer, но решает ту же задачу)
+- [x] диспатчер (без хендлеров)
+- [x] диспатчер / роутер / magic filters (ранее dispatcher → handlers)
+- [x] метод HTTP `sendMessage` (под капотом `message.answer`)
+- [x] FSM, состояния `waiting_for_pizza_type`, `waiting_for_pizza_size`, `waiting_for_drink`, `finished`
+- [x] хранилище `MemoryStorage`
+- [x] inline-клавиатура средствами aiogram
+- [x] методы Telegram Bot API `deleteMessage`, `answerCallbackQuery`, `sendMessage`
+- [x] параллельные запросы через `asyncio.gather`
+- [x] сериализация апдейтов одного пользователя (`SimpleEventIsolation`); остальные обрабатываются параллельно (`handle_as_tasks`)
 
 ## Переменные окружения
 
-| Переменная          | Обязательная | Описание                                                        |
-|---------------------|--------------|-----------------------------------------------------------------|
-| `TELEGRAM_TOKEN`    | да           | Токен бота, выдаёт [@BotFather](https://t.me/BotFather)         |
-| `TELEGRAM_BASE_URL` | да           | Адрес Bot API, например `https://api.telegram.org`              |
-| `DATABASE_PATH`     | нет          | Файл SQLite. По умолчанию `database.sqlite` в текущем каталоге  |
-| `MIGRATIONS_DIR`    | нет          | Каталог SQL-миграций. По умолчанию `migrations`                 |
+| Переменная          | Обязательная | Описание                                                |
+|---------------------|--------------|---------------------------------------------------------|
+| `TELEGRAM_TOKEN`    | да           | Токен бота, выдаёт [@BotFather](https://t.me/BotFather) |
+| `TELEGRAM_BASE_URL` | да           | Адрес Bot API, например `https://api.telegram.org`      |
 
 ## Запуск
 
 Нужен [uv](https://docs.astral.sh/uv/).
 
 ```sh
-make install   # установить зависимости (aiohttp, aiosqlite, ruff, mypy)
-
-# запустить бота
-TELEGRAM_TOKEN=<токен> TELEGRAM_BASE_URL=https://api.telegram.org uv run python -m bot
+make install   # установить зависимости (aiogram, ruff)
+make run       # запустить бота, переменные читаются из .env
 ```
 
-Файл базы появляется рядом с каталогом `bot/`, в образ он не копируется. Остановка — `Ctrl+C`.
+Остановка — `Ctrl+C`.
 
 ## Проверки
 
 ```sh
-make check   # всё сразу: форматирование, линтер, типы, тесты
-make test    # только тесты (unittest)
+make check                         # форматирование и линтер
 make ruff-cs-fix ruff-linter-fix   # автоисправление стиля и линтера
 ```
 
 ## Docker
 
-При старте контейнера процесс создаёт `/data/database.sqlite`, если файла ещё нет, и выполняет SQL из `migrations/`. Повторный запуск не пересоздаёт таблицы.
+`uv` ставит зависимости при сборке образа. Контейнер запускает `python` из этого окружения.
+
+Локальный образ: `olegsklyarov/unn-sklyarov-bot:pizza-aiogram`. CI на push в `master` публикует `linux/amd64` в GHCR: `ghcr.io/olegsklyarov/unn-2026-sklyarov-test`.
 
 ```sh
-make build
+make build          # платформа текущей машины
+make build-amd64    # linux/amd64 для Docker Hub
+make push           # amd64 и docker push; другой тег: make push TAG=v1
 docker run --rm \
     -e TELEGRAM_TOKEN=<токен> \
     -e TELEGRAM_BASE_URL=https://api.telegram.org \
-    -v pizza-data:/data \
-    unn-2026-sklyarov-bot-test
+    olegsklyarov/unn-sklyarov-bot:pizza-aiogram
 ```
-
-Том на `/data` необязателен. С ним файл базы переживает перезапуск контейнера.

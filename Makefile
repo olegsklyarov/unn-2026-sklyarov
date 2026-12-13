@@ -1,35 +1,28 @@
-.PHONY: build run run-trace filter-trace view-trace install ruff-cs-check ruff-cs-fix ruff-linter-check ruff-linter-fix mypy-check test check
+IMAGE := olegsklyarov/unn-sklyarov-bot
+TAG ?= pizza-aiogram
 
-# Сборка Docker-образа.
+.PHONY: build build-amd64 push run install ruff-cs-check ruff-cs-fix ruff-linter-check ruff-linter-fix check
+
+# Сборка Docker-образа под текущую машину. Другой тег: make build TAG=v1
 build:
-	docker build -t unn-2026-sklyarov-bot-test .
+	docker build -t $(IMAGE):$(TAG) .
+
+# Сборка Docker-образа под linux/amd64 для публикации в Docker Hub.
+build-amd64:
+	docker buildx build --platform linux/amd64 --provenance=false -t $(IMAGE):$(TAG) --load .
+
+# Сборка amd64-образа и публикация в Docker Hub.
+push: build-amd64
+	docker push $(IMAGE):$(TAG)
 
 # Локальный запуск без Docker. Переменные окружения читаются из .env.
 run:
 	uv run --env-file .env python -m bot
 
-# Локальный запуск со сбором трейса VizTracer.
-# --include_files bot отфильтровывал почти все события, и result.json получался пустым.
-run-trace:
-	uv run --env-file .env viztracer --ignore_c_function --module bot
+# Все проверки без автофиксов: ruff-cs-check, ruff-linter-check.
+check: ruff-cs-check ruff-linter-check
 
-# Оставить в трейсе только функции из bot/.
-filter-trace:
-	uv run python tools/filter_trace.py
-
-# Открыть отфильтрованный трейс VizTracer только с кодом проекта.
-view-trace:
-	$(MAKE) filter-trace
-	uv run vizviewer result.json
-
-# Тесты (unittest): -s tests добавляет tests/ в sys.path, -m добавляет корень проекта.
-test:
-	uv run python -m unittest discover -s tests -v
-
-# Все проверки без автофиксов: ruff-cs-check, ruff-linter-check, mypy-check, test.
-check: ruff-cs-check ruff-linter-check mypy-check test
-
-# Dev-зависимости (ruff, mypy) в .venv через uv; падает, если uv.lock устарел.
+# Dev-зависимости (ruff) в .venv через uv; падает, если uv.lock устарел.
 install:
 	uv sync --locked --group dev
 
@@ -46,7 +39,3 @@ ruff-linter-check:
 
 ruff-linter-fix:
 	uv run ruff check --fix .
-
-# Проверка типов (strict, пакет bot — см. pyproject.toml).
-mypy-check:
-	uv run mypy
