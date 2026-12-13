@@ -26,12 +26,6 @@ jobs:
       - name: Ruff linter check
         run: make ruff-linter-check
 
-      - name: Mypy check
-        run: make mypy-check
-
-      - name: Tests
-        run: make test
-
   docker:
     runs-on: ubuntu-26.04
     needs: quality

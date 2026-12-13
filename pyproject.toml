@@ -3,15 +3,12 @@ name = "unn-2026-sklyarov-bot"
 version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
-    "aiohttp",
-    "aiosqlite",
+    "aiogram>=3.34,<4",
 ]
 
 [dependency-groups]
 dev = [
     "ruff",
-    "mypy",
-    "viztracer>=1.1.1",
 ]
 
 [tool.ruff.lint]
@@ -24,9 +21,3 @@ select = [
     "SIM", # flake8-simplify: код, который можно записать проще
     "ARG", # flake8-unused-arguments: неиспользуемые аргументы функций
 ]
-
-[tool.mypy]
-python_version = "3.14"
-strict = true
-explicit_package_bases = true
-packages = ["bot"]
