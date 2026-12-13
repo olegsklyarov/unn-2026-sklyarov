@@ -2,13 +2,14 @@
 
 Учебный бот на aiogram 3. Сейчас он только запускает long polling и на сообщения не отвечает.
 
-`Bot` читает токен и ходит в Bot API. `Dispatcher` пока без хендлеров. `start_polling` крутит `getUpdates`, пока процесс не остановят. Адрес API зашит в aiogram: `https://api.telegram.org`.
+`Bot` читает токен и ходит в Bot API по адресу `TELEGRAM_BASE_URL`. `Dispatcher` пока без хендлеров. `start_polling` крутит `getUpdates`, пока процесс не остановят. Аргументы записаны явно и равны дефолтам библиотеки. За что они отвечают, написано в docstring `main` в `bot/__main__.py`.
 
 ## Переменные окружения
 
-| Переменная       | Обязательная | Описание                                                |
-|------------------|--------------|---------------------------------------------------------|
-| `TELEGRAM_TOKEN` | да           | Токен бота, выдаёт [@BotFather](https://t.me/BotFather) |
+| Переменная          | Обязательная | Описание                                                |
+|---------------------|--------------|---------------------------------------------------------|
+| `TELEGRAM_TOKEN`    | да           | Токен бота, выдаёт [@BotFather](https://t.me/BotFather) |
+| `TELEGRAM_BASE_URL` | да           | Адрес Bot API, например `https://api.telegram.org`      |
 
 ## Запуск
 
@@ -34,5 +35,6 @@ make ruff-cs-fix ruff-linter-fix   # автоисправление стиля �
 make build
 docker run --rm \
     -e TELEGRAM_TOKEN=<токен> \
+    -e TELEGRAM_BASE_URL=https://api.telegram.org \
     unn-2026-sklyarov-bot-test
 ```
